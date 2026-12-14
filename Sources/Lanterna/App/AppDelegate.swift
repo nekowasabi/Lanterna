@@ -1,12 +1,11 @@
 import AppKit
-import Logging
-
 // Named rather than left to AppKit's re-export: the two input-monitoring
 // calls below live in `CGEvent.h`, not in the Application Services umbrella
 // that `AccessibilityPermission` imports for the other permission this
 // project asks about.
 import CoreGraphics
 import Darwin
+import Logging
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -442,10 +441,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The setting is read at pass time, so a toggle applies from the next
     // pass without a relaunch.
     let store = WindowListStore(gather: { [weak self] in
-      let reader = AXApplicationWindowReader(
-        includesOtherSpaces: self?.currentValues.listWindowsOnAllSpaces ?? false
-      )
-      let snapshot = await WindowEnumerator(reader: reader).enumerateListableApplicationsOffMainThread()
+      // Read once, so the reader and the enumerator agree for the pass.
+      let includesOtherSpaces = self?.currentValues.listWindowsOnAllSpaces ?? false
+      let reader = AXApplicationWindowReader(includesOtherSpaces: includesOtherSpaces)
+      let snapshot = await WindowEnumerator(reader: reader, readsOtherSpaces: includesOtherSpaces)
+        .enumerateListableApplicationsOffMainThread()
       return snapshot.includingOwnWindows(OwnWindows.items(
         prospects: OwnWindows.currentProspects(),
         owner: OwnWindows.currentOwner()

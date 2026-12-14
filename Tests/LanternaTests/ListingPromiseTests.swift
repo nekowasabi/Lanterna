@@ -70,7 +70,7 @@ struct ListingPromiseTests {
     fake.windowIDResult = { _ in
       windowID.map { (.success, $0) } ?? (.illegalArgument, 0)
     }
-    let result = fake.reader().read(processIdentifier: processIdentifier)
+    let result = fake.reader().read(processIdentifier: processIdentifier, otherSpaceWindows: [], isHidden: false)
     let ordinary: Set<CGWindowID> =
       switch listing.windowServer {
       case .showsThisWindow: windowID.map { [$0] } ?? []
