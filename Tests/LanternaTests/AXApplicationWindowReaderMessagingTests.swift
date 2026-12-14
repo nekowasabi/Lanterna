@@ -23,6 +23,14 @@ struct AXApplicationWindowReaderMessagingTests {
     #expect(read?.droppedWithoutID == 0)
   }
 
+  @Test
+  func aWindowListedTwiceYieldsOneRecord() {
+    let application = FakeApplication(windowCount: 2)
+    application.windowIDResult = { _ in (.success, 100) }
+    let read = try? application.read().get()
+    #expect(read?.records.map(\.windowID) == [100])
+  }
+
   /// A record is only as good as the casts that build it: a subrole that
   /// did not read as a string would classify every window as undetermined,
   /// and a minimized flag that did not read as a boolean would report every

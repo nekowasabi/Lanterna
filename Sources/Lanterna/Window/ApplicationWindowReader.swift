@@ -279,9 +279,14 @@ struct AXApplicationWindowReader: ApplicationWindowReading {
     for window in windows {
       switch try outcome(for: window, within: budget) {
       case .record(let record):
-        records.append(record)
+        // Mail can list the same window twice; a second row with its id would break the snapshot's uniqueness.
+        if !records.contains(where: { $0.windowID == record.windowID }) {
+          records.append(record)
+        }
+
       case .excluded:
         continue
+
       case .droppedWithoutID:
         droppedWithoutID += 1
       }
