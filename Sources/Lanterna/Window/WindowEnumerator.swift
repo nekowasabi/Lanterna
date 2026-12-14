@@ -89,12 +89,12 @@ struct WindowEnumerator {
   /// `NSWorkspace` and the names and icons it yields belong to the main
   /// thread. It costs a few milliseconds; the reading is the part worth
   /// moving.
-  func enumerateRegularApplicationsOffMainThread() async -> WindowListSnapshot {
+  func enumerateListableApplicationsOffMainThread() async -> WindowListSnapshot {
     // Started before the applications are collected, because resolving
     // names and icons is part of what a pass costs.
     let startedAt = ContinuousClock.now
     return await enumerateOffMainThread(
-      applications: RunningApplicationInfo.regularApplications(),
+      applications: RunningApplicationInfo.listableApplications(),
       startedAt: startedAt
     )
   }
@@ -228,12 +228,20 @@ struct WindowEnumerator {
         // Read and found empty, which is not the same as unread: only an
         // answer of no windows at all makes the application a row. A
         // window dropped for want of an id is still a window.
-        if read.records.isEmpty, read.droppedWithoutID == 0 {
-          windowless.append(row(standingFor: application))
-          continue
+        let records: [WindowRecord]
+        switch application.admission {
+        case .everyWindow:
+          if read.records.isEmpty, read.droppedWithoutID == 0 {
+            windowless.append(row(standingFor: application))
+            continue
+          }
+          records = read.records
+
+        case .only(let admitted):
+          records = read.records.filter { admitted.contains($0.windowID) }
         }
         items.append(
-          contentsOf: read.records
+          contentsOf: records
             .sorted { $0.windowID < $1.windowID }
             .map { record in
               item(

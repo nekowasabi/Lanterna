@@ -1,5 +1,7 @@
 import AppKit
 
+// MARK: - RunningApplicationInfo
+
 /// One running application the switcher may list windows for.
 ///
 /// Built on the main thread before any window is read, and kept there by
@@ -17,21 +19,25 @@ struct RunningApplicationInfo {
   /// beside the names and icons — never by the parallel reading.
   let isHidden: Bool
   let icon: NSImage
+  let admission: WindowAdmission
 
-  /// Applications that appear in the Dock and the system switcher, in the
-  /// order the workspace reports. Ordering for display happens later, from
-  /// the process identifier, because this order is not guaranteed.
-  static func regularApplications() -> [RunningApplicationInfo] {
+  /// Applications that may own a window the user switches to, in the order
+  /// the workspace reports. Ordering for display happens later, from the
+  /// process identifier, because this order is not guaranteed.
+  static func listableApplications() -> [RunningApplicationInfo] {
     // The pool frees this pass's Objective-C temporaries as it ends,
     // rather than when the run loop next drains.
     autoreleasepool {
       let currentProcess = getpid()
+      let onScreen = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+      let ordinary = ordinaryWindowsByOwner(onScreen as? [[String: Any]] ?? [])
       return NSWorkspace.shared.runningApplications.compactMap { application in
         guard
-          isCandidate(
+          let admission = admission(
             activationPolicy: application.activationPolicy,
             processIdentifier: application.processIdentifier,
-            currentProcess: currentProcess
+            currentProcess: currentProcess,
+            ordinaryWindows: ordinary[application.processIdentifier] ?? []
           )
         else {
           return nil
@@ -46,20 +52,47 @@ struct RunningApplicationInfo {
           ),
           bundleIdentifier: application.bundleIdentifier,
           isHidden: application.isHidden,
-          icon: resolvedIcon(application.icon)
+          icon: resolvedIcon(application.icon),
+          admission: admission
         )
       }
     }
   }
 
-  /// Menu-bar utilities and background helpers own no window a user switches
-  /// to, and the switcher's own panel must not list itself.
-  nonisolated static func isCandidate(
+  /// A menu-bar app (`.accessory`, as `LSUIElement` apps are) is read only
+  /// while it shows an ordinary window, such as an update dialog: reading
+  /// every agent costs a pass about a second. Background-only processes
+  /// show nothing, and the switcher's own panel must not list itself.
+  nonisolated static func admission(
     activationPolicy: NSApplication.ActivationPolicy,
     processIdentifier: pid_t,
-    currentProcess: pid_t
-  ) -> Bool {
-    activationPolicy == .regular && processIdentifier != currentProcess
+    currentProcess: pid_t,
+    ordinaryWindows: Set<CGWindowID>
+  ) -> WindowAdmission? {
+    guard processIdentifier != currentProcess else { return nil }
+    switch activationPolicy {
+    case .regular: return .everyWindow
+    case .accessory: return ordinaryWindows.isEmpty ? nil : .only(ordinaryWindows)
+    default: return nil
+    }
+  }
+
+  /// On-screen windows below the menu bar's level and not fully transparent,
+  /// by owner. Menu-bar managers and dictation overlays keep invisible or
+  /// menu-bar-level windows that the accessibility API reports as dialogs.
+  nonisolated static func ordinaryWindowsByOwner(_ windows: [[String: Any]]) -> [pid_t: Set<CGWindowID>] {
+    let menuBarLevel = Int(CGWindowLevelForKey(.mainMenuWindow))
+    var result = [pid_t: Set<CGWindowID>]()
+    for window in windows {
+      guard
+        let owner = window[kCGWindowOwnerPID as String] as? pid_t,
+        let number = window[kCGWindowNumber as String] as? CGWindowID,
+        let layer = window[kCGWindowLayer as String] as? Int, layer < menuBarLevel,
+        (window[kCGWindowAlpha as String] as? Double ?? 1) > 0
+      else { continue }
+      result[owner, default: []].insert(number)
+    }
+    return result
   }
 
   /// The name shown in the Dock, or the closest thing to it that can be
@@ -88,4 +121,16 @@ struct RunningApplicationInfo {
   static func resolvedIcon(_ icon: NSImage?) -> NSImage {
     icon ?? AppIconResolver.placeholder
   }
+}
+
+// MARK: - WindowAdmission
+
+/// Which of an application's windows may become rows.
+enum WindowAdmission: Equatable {
+  /// A Dock app: every window it reports, and a row of its own when it has
+  /// none.
+  case everyWindow
+  /// A menu-bar app: only these windows, never a row of its own, or every
+  /// agent would crowd the list.
+  case only(Set<CGWindowID>)
 }

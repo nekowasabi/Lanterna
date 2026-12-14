@@ -120,7 +120,8 @@ struct SettingsManualGroupSections: View {
 
   /// The running applications that have a bundle identifier, by name.
   private var runningApps: [ResolvedExclusionApp] {
-    RunningApplicationInfo.regularApplications()
+    RunningApplicationInfo.listableApplications()
+      .filter { $0.admission == .everyWindow }
       .compactMap { app in app.bundleIdentifier.map { ResolvedExclusionApp(name: app.name, bundleIdentifier: $0) } }
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }

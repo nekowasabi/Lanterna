@@ -15,7 +15,7 @@ final class WindowListStore {
 
   init(
     gather: @escaping @MainActor () async -> WindowListSnapshot = {
-      await WindowEnumerator().enumerateRegularApplicationsOffMainThread()
+      await WindowEnumerator().enumerateListableApplicationsOffMainThread()
     },
     writeLine: @escaping @MainActor (LogLine) -> Void = { Diagnostics.writeLine($0) }
   ) {

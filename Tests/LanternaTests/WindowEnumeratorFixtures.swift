@@ -55,14 +55,16 @@ struct FakeSpaceLocator: SpaceLocating {
 func application(
   _ processIdentifier: pid_t,
   name: String = "Finder",
-  isHidden: Bool = false
+  isHidden: Bool = false,
+  admission: WindowAdmission = .everyWindow
 ) -> RunningApplicationInfo {
   RunningApplicationInfo(
     processIdentifier: processIdentifier,
     name: name,
     bundleIdentifier: nil,
     isHidden: isHidden,
-    icon: NSImage()
+    icon: NSImage(),
+    admission: admission
   )
 }
 

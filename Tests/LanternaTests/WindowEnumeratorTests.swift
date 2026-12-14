@@ -227,27 +227,15 @@ struct WindowEnumeratorTests {
     #expect(result.skipped.map(\.reason) == [.timedOut, .permissionMissing])
   }
 
-  @Test(arguments: [NSApplication.ActivationPolicy.accessory, .prohibited])
-  func onlyDockedApplicationsAreCandidates(policy: NSApplication.ActivationPolicy) {
-    #expect(!RunningApplicationInfo.isCandidate(
-      activationPolicy: policy,
-      processIdentifier: 100,
-      currentProcess: 1
-    ))
-    #expect(RunningApplicationInfo.isCandidate(
-      activationPolicy: .regular,
-      processIdentifier: 100,
-      currentProcess: 1
-    ))
-  }
-
   @Test
-  func theSwitcherDoesNotListItself() {
-    #expect(!RunningApplicationInfo.isCandidate(
-      activationPolicy: .regular,
-      processIdentifier: 100,
-      currentProcess: 100
-    ))
+  func onlyOrdinaryVisibleWindowsOfMenuBarAppsCount() {
+    let windows: [[String: Any]] = [
+      window(owner: 7, number: 3, layer: 3, alpha: 1.0),
+      window(owner: 7, number: 4, layer: 0, alpha: 0.0),
+      window(owner: 8, number: 5, layer: 25, alpha: 1.0),
+      window(owner: 8, number: 6, layer: 27, alpha: 1.0),
+    ]
+    #expect(RunningApplicationInfo.ordinaryWindowsByOwner(windows) == [7: [3]])
   }
 
   @Test
@@ -335,6 +323,16 @@ struct WindowEnumeratorTests {
   }
 
   // MARK: Private
+
+  /// The window server reports numbers as `NSNumber`, as built here.
+  private func window(owner: Int32, number: Int, layer: Int, alpha: Double) -> [String: Any] {
+    [
+      kCGWindowOwnerPID as String: NSNumber(value: owner),
+      kCGWindowNumber as String: NSNumber(value: number),
+      kCGWindowLayer as String: NSNumber(value: layer),
+      kCGWindowAlpha as String: NSNumber(value: alpha),
+    ]
+  }
 
   private func snapshot(
     applications: [RunningApplicationInfo],

@@ -445,7 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       let reader = AXApplicationWindowReader(
         includesOtherSpaces: self?.currentValues.listWindowsOnAllSpaces ?? false
       )
-      let snapshot = await WindowEnumerator(reader: reader).enumerateRegularApplicationsOffMainThread()
+      let snapshot = await WindowEnumerator(reader: reader).enumerateListableApplicationsOffMainThread()
       return snapshot.includingOwnWindows(OwnWindows.items(
         prospects: OwnWindows.currentProspects(),
         owner: OwnWindows.currentOwner()
